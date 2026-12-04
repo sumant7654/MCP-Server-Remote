@@ -3,6 +3,7 @@ package dev.sumantakumar.mcpserverremote.tool;
 import dev.sumantakumar.mcpserverremote.entity.HelpDeskTicket;
 import dev.sumantakumar.mcpserverremote.model.TicketRequest;
 import dev.sumantakumar.mcpserverremote.service.HelpDeskService;
+import io.modelcontextprotocol.spec.McpSchema;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.mcp.annotation.McpTool;
@@ -10,8 +11,10 @@ import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.ai.mcp.annotation.context.McpSyncRequestContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import org.springframework.web.accept.ContentNegotiationManager;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Component
 public class HelpDeskTool {
@@ -19,6 +22,8 @@ public class HelpDeskTool {
 
     @Autowired
     private HelpDeskService helpDeskService;
+    @Autowired
+    private ContentNegotiationManager contentNegotiationManager;
 
     @McpTool(name="createHelpDeskTicket", description = "Create Help Desk issue ticket by inserting the record into database.")
     public String createHelpDeskTicket(@McpToolParam(description = "Take the issue request as input") TicketRequest ticketRequest, McpSyncRequestContext mcpSyncRequestContext) {
@@ -42,6 +47,44 @@ public class HelpDeskTool {
         LOGGER.info("Retrieved Help Desk issue ticket for username {}.", username);
         mcpSyncRequestContext.info("Retrieved Help Desk issue ticket for username "+ username);
         return tickets;
+    }
+
+    @McpTool(name="summarizeHelpDeskTickets", description = "Generate friendly, natural-language summary of support tickets that belongs to the given username")
+    public String summarizeHelpDeskTickets(@McpToolParam(description = "Username to get retrieve the helpdesk tickets.") String username, McpSyncRequestContext mcpSyncRequestContext) {
+        LOGGER.info("Generate ticket summary for username:{}", username);
+        mcpSyncRequestContext.info("Generating ticket summary for username "+ username);
+        List<HelpDeskTicket> tickets = helpDeskService.getAllHelpDeskTicketsByUsername(username);
+        LOGGER.info("Generating ticket summary for username "+ username);
+        mcpSyncRequestContext.info("Generating ticket summary for username "+ username);
+
+        if(!mcpSyncRequestContext.sampleEnabled()){
+            LOGGER.warn("Connected MCP client does not support sampling. Returning raw ticket data for username:{}", username);
+            return """
+                Hi %s,
+                Your ticket details are: %s
+            """.formatted(username, tickets);
+        }
+
+        String ticketData = tickets.stream()
+                .map(t -> "Ticket #" + t.getId() + " | Issue:" + t.getIssue() + " | Status:" + t.getStatus() + " | ETA:" + t.getEta())
+                .collect(Collectors.joining("\n"));
+
+        String systemPrompt = """
+                You are a friendly help desk assistant. Using ONLY the ticket data provided by the user,
+                write a short, warm summary for the customer about the status of their support tickets.
+                Mention how many ticket they have in total, group them by status (OPEN, IN_PROGRESS, CLOSED)
+                and reassure them about the ones that are still being worked on. Keep it under 120 words and
+                do not invent any information that is not present in the ticket data.""";
+
+        LOGGER.info("REQUEST LLM completion from the MCP client via sampling....");
+        mcpSyncRequestContext.info("Asking your AI assistant to summarize "+tickets.size()+" ticket(s) for username: "+username);
+        McpSchema.CreateMessageResult result = mcpSyncRequestContext.sample(spec ->
+                spec.systemPrompt(systemPrompt)
+                        .message("Here are the support tickets for " + username + ":\n" + ticketData));
+
+        String summaryText = ((McpSchema.TextContent) result.content()).text();
+        LOGGER.info("Sampling response received. Model used by client: {}", result.model());
+        return summaryText;
     }
 
 }
