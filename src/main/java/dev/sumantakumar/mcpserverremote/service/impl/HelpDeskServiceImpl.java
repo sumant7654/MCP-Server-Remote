@@ -16,13 +16,15 @@ public class HelpDeskServiceImpl implements HelpDeskService {
     private HelpDeskTicketRepository helpDeskTicketRepository;
 
     @Override
-    public HelpDeskTicket createHelpDeskTicket(TicketRequest ticketRequest) {
+    public HelpDeskTicket createHelpDeskTicket(TicketRequest ticketRequest, String priority, String phone) {
         HelpDeskTicket ticket = HelpDeskTicket.builder()
                 .issue(ticketRequest.issue())
                 .username(ticketRequest.username())
                 .status("OPEN")
                 .createdAt(LocalDateTime.now())
                 .eta(LocalDateTime.now().plusDays(7))
+                .priority(priority)
+                .phone(phone)
                 .build();
         return helpDeskTicketRepository.save(ticket);
     }

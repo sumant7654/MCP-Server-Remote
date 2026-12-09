@@ -1,6 +1,7 @@
 package dev.sumantakumar.mcpserverremote.tool;
 
 import dev.sumantakumar.mcpserverremote.entity.HelpDeskTicket;
+import dev.sumantakumar.mcpserverremote.model.TicketContactInfo;
 import dev.sumantakumar.mcpserverremote.model.TicketRequest;
 import dev.sumantakumar.mcpserverremote.service.HelpDeskService;
 import io.modelcontextprotocol.spec.McpSchema;
@@ -9,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.ai.mcp.annotation.context.McpSyncRequestContext;
+import org.springframework.ai.mcp.annotation.context.StructuredElicitResult;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.accept.ContentNegotiationManager;
@@ -20,6 +22,9 @@ import java.util.stream.Collectors;
 public class HelpDeskTool {
     private final Logger LOGGER = LoggerFactory.getLogger(HelpDeskTool.class);
 
+    private static final String DEFAULT_PRIORITY = "MEDIUM";
+    private static final String NO_PHONE_PROVIDED = "N/A";
+
     @Autowired
     private HelpDeskService helpDeskService;
     @Autowired
@@ -30,8 +35,37 @@ public class HelpDeskTool {
         String username = ticketRequest.username();
         LOGGER.info("Creating Help Desk issue ticket for username {}.", username);
         mcpSyncRequestContext.info("Creating Help Desk issue ticket for username "+ username);
-        HelpDeskTicket helpDeskTicket = helpDeskService.createHelpDeskTicket(ticketRequest);
-        LOGGER.info("Created Help Desk issue ticket for username {}.", username);
+        String priority = DEFAULT_PRIORITY;
+        String contactPhone = NO_PHONE_PROVIDED;
+        if(mcpSyncRequestContext.elicitEnabled()){
+            mcpSyncRequestContext.info("Asking you for a few extra details before opening this tickets...");
+            LOGGER.info("Requesting additional ticket details from the MCP client via elicitation...");
+
+            StructuredElicitResult<TicketContactInfo> elicitResult = mcpSyncRequestContext.elicit(
+                    spec -> spec.message("Before we open your support ticket, please choose a priority"
+                            + "(LOW, MEDIUM, HIGH or URGENT) and share a contact phone number so our team can reach you."),
+                    TicketContactInfo.class);
+
+            LOGGER.info("Elicitation finished with action: {}", elicitResult.action());
+
+            if(elicitResult.action() == McpSchema.ElicitResult.Action.ACCEPT
+            && elicitResult.structuredContent() != null){
+                TicketContactInfo info = elicitResult.structuredContent();
+                if(info.priority() != null && !info.priority().isBlank()){
+                    priority = info.priority();
+                }
+                if(info.contactPhone() != null && !info.contactPhone().isBlank()){
+                    contactPhone = info.contactPhone();
+                }
+                mcpSyncRequestContext.info("Thanks! Using priority '"+priority+"' and conact phone '"+contactPhone+"'.");
+            } else {
+                mcpSyncRequestContext.info("No extra details provided. Opening the ticket with default priority.");
+            }
+        } else {
+            LOGGER.warn("Connected MCP client does not support elicitation.");
+        }
+        HelpDeskTicket helpDeskTicket = helpDeskService.createHelpDeskTicket(ticketRequest, priority, contactPhone);
+        LOGGER.info("`Created Help Desk issue ticket for username {}.", username);
         mcpSyncRequestContext.info("Created Help Desk issue ticket for username "+ username);
         return """
                 Hi %s,

@@ -21,4 +21,6 @@ public class HelpDeskTicket {
     private String status; // e.g., OPEN, IN_PROGRESS, CLOSED
     private LocalDateTime createdAt;
     private LocalDateTime eta;
+    private String priority;
+    private String phone;
 }
