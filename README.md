@@ -1,3 +1,5 @@
+[![M8ven Score](https://m8ven.ai/badge/mcp/sumant7654-mcp-server-remote-ccsck2?v=5f1be9bc81f36bc6a571a6019a832eab)](https://m8ven.ai/mcp/sumant7654-mcp-server-remote-ccsck2?s=readme)
+
 # Spring AI MCP Remote HelpDesk Server
 
 A remote **Model Context Protocol (MCP) Server** built using Java, Spring Boot, Spring AI, and MySQL.
@@ -384,4 +386,3 @@ Software Engineer | Java | Spring Boot | FinTech | AI & MCP
 ---
 
 ⭐ If you find this project useful, consider giving it a star!
-[![M8ven Score](https://m8ven.ai/badge/mcp/sumant7654-mcp-server-remote-ccsck2?v=5f1be9bc81f36bc6a571a6019a832eab)](https://m8ven.ai/mcp/sumant7654-mcp-server-remote-ccsck2?s=readme)
